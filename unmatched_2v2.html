@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Unmatched 2×2 — Драфт героев</title>
+  <meta name="description" content="Драфт героев и полей для настольной игры Unmatched 2 на 2 — MOBA-формат, Fearless-сессия и динамические веса." />
+  <meta name="theme-color" content="#0e1015" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Unmatched 2×2" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e1015'/%3E%3Crect x='3' y='3' width='58' height='58' rx='13' fill='none' stroke='%23d4a853' stroke-width='3'/%3E%3Cg transform='translate(14 14) scale(1.5)' fill='none' stroke='%23d4a853' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 17.5L3 6V3h3l11.5 11.5'/%3E%3Cpath d='M13 19l6-6'/%3E%3Cpath d='M16 16l4 4'/%3E%3Cpath d='M19 21l2-2'/%3E%3Cpath d='M9.5 17.5L21 6V3h-3L6.5 14.5'/%3E%3Cpath d='M11 19l-6-6'/%3E%3Cpath d='M8 16l-4 4'/%3E%3Cpath d='M5 21l-2-2'/%3E%3C/g%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0e1015',
+            slatecard: '#171b24',
+            slateelev: '#202634',
+            ivory: '#f3efe6',
+            gold: '#d4a853',
+            golddim: '#9c7834',
+            crimson: '#ef4444',
+            team1: '#38bdf8',
+            team2: '#f97316',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #0e1015;
+      color: #f3efe6;
+      font-family: 'Inter', sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(212, 168, 83, 0.08) 0%, transparent 42%),
+        radial-gradient(circle at 88% 92%, rgba(56, 189, 248, 0.06) 0%, transparent 45%);
+      min-height: 100vh;
+    }
+    .font-display { font-family: 'Playfair Display', Georgia, serif; }
+    .card-aspect { aspect-ratio: 63 / 88; }
+    .hero-card {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+    }
+    .hero-card:hover:not(.is-locked) { transform: translateY(-4px); }
+    .hero-card.is-selected {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 0 0 2px #d4a853, 0 16px 32px -8px rgba(212, 168, 83, 0.45);
+    }
+    .hero-card.is-banned img {
+      filter: grayscale(0.92) brightness(0.42);
+    }
+    .ban-stamp {
+      transform: rotate(-14deg);
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.85), 0 6px 20px rgba(0, 0, 0, 0.75);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0e1015; }
+    ::-webkit-scrollbar-thumb { background: #2c3447; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d4a853; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeIn 0.22s ease-out forwards; }
+    /* Отступы для полноэкранного режима на iOS и Android */
+    header {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    #action-bar {
+      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+</head>
+<body class="pb-28 sm:pb-16">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 bg-obsidian/92 backdrop-blur-md border-b border-gold/20">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold to-golddim flex items-center justify-center shadow-lg shadow-gold/20 shrink-0">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-obsidian" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
+            <path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display font-bold text-base sm:text-xl tracking-wide text-ivory leading-tight">UNMATCHED <span class="text-gold">2×2</span></h1>
+          <p class="text-[10px] sm:text-xs text-ivory/50 leading-none">Оригинальные карты • MOBA • Fearless</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-slatecard p-1 rounded-xl border border-white/10">
+        <button onclick="switchTab('draft')" id="tab-draft" class="nav-btn px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">Драфт</button>
+        <button onclick="switchTab('settings')" id="tab-settings" class="nav-btn px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">Коробки</button>
+        <button onclick="switchTab('stats')" id="tab-stats" class="nav-btn px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">Сессия</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Main Views -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-5">
+    <section id="view-draft" class="space-y-4"></section>
+    <section id="view-settings" class="hidden space-y-6"></section>
+    <section id="view-stats" class="hidden space-y-6"></section>
+  </main>
+
+  <!-- Floating Bottom Action Bar (Misclick Protection) -->
+  <div id="action-bar" class="fixed bottom-0 inset-x-0 z-40 hidden bg-slatecard/95 backdrop-blur-lg border-t border-gold/35 shadow-2xl px-3 sm:px-6 py-3">
+    <div id="action-bar-inner" class="max-w-4xl mx-auto flex items-center justify-between gap-3"></div>
+  </div>
+
+  <!-- Fullscreen Lightbox / Modal -->
+  <div id="lightbox-overlay" class="fixed inset-0 z-50 hidden bg-black/88 backdrop-blur-md flex items-center justify-center p-2 sm:p-5" onclick="closeLightbox()">
+    <div id="lightbox-content" class="bg-slatecard border border-gold/30 rounded-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl animate-in" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COLLECTION DATA: 10 BOXES, 33 HEROES, 13 FOUR-PLAYER MAPS
+    // =========================================================================
+
+    const BOXES = [
+      { id: 'witcher_steel', name: 'Ведьмак: Сталь и серебро', note: '3 героя • 2 поля 2–4' },
+      { id: 'witcher_realms', name: 'Ведьмак: Падение королевств', note: '3 героя • 2 поля 2–4' },
+      { id: 'slings', name: 'Удары судьбы', note: '4 героя • 1 поле 2–4' },
+      { id: 'cobble', name: 'Туман над мостовой', note: '4 героя • 2 поля 2–4' },
+      { id: 'bol1', name: 'Битва легенд. Том 1', note: '4 героя • 2 поля 2–4' },
+      { id: 'bol2', name: 'Битва легенд. Том 2', note: '4 героя • 1 поле 2–4' },
+      { id: 'bol3', name: 'Битва легенд. Том 3', note: '4 героя • 2 поля 2–4' },
+      { id: 'marvel', name: 'Marvel: Redemption Row', note: '3 героя • 1 поле 2–4' },
+      { id: 'suns', name: 'Родина солнца', note: '2 героя • поля только 1 на 1' },
+      { id: 'houdini_genie', name: 'Гудини против Джинна', note: '2 героя • поля только 1 на 1' },
+    ];
+
+    const HEROES = [
+      // 1. Ведьмак: Сталь и серебро
+      { id: 'geralt', boxId: 'witcher_steel', name: 'Геральт', en: 'Geralt of Rivia', img: 'https://i.redd.it/om0hxw01pnod1.jpg', fallbackImg: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSYkVdQl6sA1KiR3AyGmbuJGYYIS7piKLv7ft8kSvOHZMf3m72uOnIw3A8&s=10', meta: '16 HP • Ближний • Ход 2 • Помощник: Лютик (5 HP, дальний)' },
+      { id: 'ciri', boxId: 'witcher_steel', name: 'Цири', en: 'Ciri', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/V_G0yp2vlv46WBsikqt1l.webp', meta: '15 HP • Ближний • Ход 2 • Помощник: Иуарраквакс (7 HP, ближний)' },
+      { id: 'leshen', boxId: 'witcher_steel', name: 'Древний Леший', en: 'Ancient Leshen', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/p-h6K6H44kclX-HYQmhoZ.webp', meta: '13 HP • Ближний • Ход 1 • Помощники: 2 Волка (1 HP)' },
+
+      // 2. Ведьмак: Падение королевств
+      { id: 'yennefer_triss', boxId: 'witcher_realms', name: 'Йеннифэр и Трисс', en: 'Yennefer & Triss', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/yennefer-triss.webp', meta: '14 HP / 6 HP • Дальний • Ход 2 • Выбор главного героя перед партией' },
+      { id: 'philippa', boxId: 'witcher_realms', name: 'Филиппа', en: 'Philippa', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/philippa.webp', meta: '12 HP • Дальний • Ход 2 • Помощник: Дийкстра (6 HP, ближний)' },
+      { id: 'eredin', boxId: 'witcher_realms', name: 'Эредин', en: 'Eredin', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/eredin.webp', meta: '14 HP • Ближний • Ход 2 • Помощники: 4 Всадника Красной Охоты (1 HP)' },
+
+      // 3. Удары судьбы
+      { id: 'shakespeare', boxId: 'slings', name: 'Шекспир', en: 'Shakespeare', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/shakespeare.webp', meta: '13 HP • Ближний • Ход 2 • Помощники: 3 Актёра (1 HP)' },
+      { id: 'titania', boxId: 'slings', name: 'Титания', en: 'Titania', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/titania.webp', meta: '12 HP • Дальний • Ход 2 • Помощник: Оберон (6 HP, ближний)' },
+      { id: 'sisters', boxId: 'slings', name: 'Вещие сёстры', en: 'Wayward Sisters', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/the-wayward-sisters.webp', meta: '6+6+6 HP • Ближний • Ход 2 • Три героини, котёл заклинаний' },
+      { id: 'hamlet', boxId: 'slings', name: 'Гамлет', en: 'Hamlet', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/hamlet.webp', meta: '15 HP • Ближний • Ход 2 • Помощник: Розенкранц и Гильденстерн (6 HP)' },
+
+      // 4. Туман над мостовой
+      { id: 'sherlock', boxId: 'cobble', name: 'Шерлок Холмс', en: 'Sherlock Holmes', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/H6yNZF5VtaeGmbTF54AgT.webp', meta: '16 HP • Ближний • Ход 2 • Помощник: Доктор Ватсон (8 HP, дальний)' },
+      { id: 'invisible', boxId: 'cobble', name: 'Человек-невидимка', en: 'Invisible Man', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/v2WFNlGYKhY8zV9HSELYK.webp', meta: '15 HP • Ближний • Ход 2 • Жетоны тумана' },
+      { id: 'jekyll', boxId: 'cobble', name: 'Джекил и Хайд', en: 'Jekyll & Hyde', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/_re9TKUT3gIVBoE8VZNFv.webp', meta: '16 HP • Ближний • Ход 2 • Смена облика' },
+      { id: 'dracula', boxId: 'cobble', name: 'Дракула', en: 'Dracula', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/NJQeRIDSP4OOBYkAUjeFe.webp', meta: '13 HP • Ближний • Ход 2 • Помощники: 3 Сёстры (1 HP)' },
+
+      // 5. Битва легенд. Том 1
+      { id: 'arthur', boxId: 'bol1', name: 'Король Артур', en: 'King Arthur', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/nkEVF6QsHfoih5vjHUZNQ.webp', meta: '18 HP • Ближний • Ход 2 • Помощник: Мерлин (7 HP, дальний)' },
+      { id: 'alice', boxId: 'bol1', name: 'Алиса', en: 'Alice', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/_SAy3dek0F7tty_uFtKne.webp', fallbackImg: 'https://gridbeast.gg/wp-content/uploads/Alice-card.webp', meta: '13 HP • Ближний • Ход 2 • Помощник: Бармаглот (8 HP) • Большая (+2 атака) / Маленькая (+1 защита)' },
+      { id: 'medusa', boxId: 'bol1', name: 'Медуза', en: 'Medusa', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/_DeJj85jyEqqOonD7fcO7.webp', meta: '16 HP • Дальний • Ход 3 • Помощники: 3 Гарпии (1 HP)' },
+      { id: 'sinbad', boxId: 'bol1', name: 'Синдбад', en: 'Sinbad', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/GFhc6MsvHWhiPgQ0NwmB_.webp', meta: '15 HP • Ближний • Ход 2+ • Помощник: Носильщик (6 HP) • Путешествия' },
+
+      // 6. Битва легенд. Том 2
+      { id: 'achilles', boxId: 'bol2', name: 'Ахиллес', en: 'Achilles', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/VUjSejuiZerDRC-LdUv_4.webp', meta: '18 HP • Ближний • Ход 2 • Помощник: Патрокл (6 HP) • Ярость после гибели Патрокла' },
+      { id: 'bloody_mary', boxId: 'bol2', name: 'Кровавая Мэри', en: 'Bloody Mary', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/zvdowrvQYJf31f1hs5VN7.webp', meta: '16 HP • Ближний • Ход 3 • Дополнительное действие с 3 картами на руке' },
+      { id: 'sun_wukong', boxId: 'bol2', name: 'Сунь Укун', en: 'Sun Wukong', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/RXmFE5N6ZkoxSbGZ-hN0k.webp', meta: '17 HP • Ближний • Ход 2 • Помощники: 3 Клона (1 HP)' },
+      { id: 'yennenga', boxId: 'bol2', name: 'Йенненга', en: 'Yennenga', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/Wy-Fwqc6dKfuhgkzZwG9Y.webp', meta: '15 HP • Дальний • Ход 2 • Помощники: 2 Лучницы (2 HP, дальний)' },
+
+      // 7. Битва легенд. Том 3
+      { id: 'blackbeard', boxId: 'bol3', name: 'Чёрная Борода', en: 'Blackbeard', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/blackbeard.webp', meta: '13 HP • Ближний • Ход 2 • Помощники: 2 Морских пса (1 HP) • Дублоны' },
+      { id: 'chupacabra', boxId: 'bol3', name: 'Чупакабра', en: 'Chupacabra', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/chupacabra.webp', meta: '15 HP • Ближний • Ход 3 • Добор карт после атаки' },
+      { id: 'pandora', boxId: 'bol3', name: 'Пандора', en: 'Pandora', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/pandora.webp', meta: '14 HP • Ближний • Ход 2 • Помощники: Какодемоны • Ящик Пандоры' },
+      { id: 'loki', boxId: 'bol3', name: 'Локи', en: 'Loki', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/loki.webp', meta: '16 HP • Ближний • Ход 2 • Карты козней в руках соперников' },
+
+      // 8. Marvel: Redemption Row
+      { id: 'moon_knight', boxId: 'marvel', name: 'Лунный рыцарь', en: 'Moon Knight', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/moon-knight.webp', meta: '16 HP • Ближний • Ход 3 • 3 личности (Хонсу / Лунный рыцарь / Мистер Найт)' },
+      { id: 'luke_cage', boxId: 'marvel', name: 'Люк Кейдж', en: 'Luke Cage', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/luke-cage.webp', meta: '13 HP • Ближний • Ход 2 • Помощник: Мисти Найт (6 HP) • Броня -2 урона' },
+      { id: 'ghost_rider', boxId: 'marvel', name: 'Призрачный гонщик', en: 'Ghost Rider', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/ghost-rider.webp', meta: '17 HP • Ближний • Ход 2 • Жетоны адского пламени' },
+
+      // 9. Родина солнца
+      { id: 'oda', boxId: 'suns', name: 'Ода Нобунага', en: 'Oda Nobunaga', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/LORcbF55FH7fOubuhxn2r.webp', meta: '13 HP • Ближний • Ход 2 • Помощники: 2 Телохранителя (6 HP) • Бонус союзникам' },
+      { id: 'tomoe', boxId: 'suns', name: 'Томоэ Годзэн', en: 'Tomoe Gozen', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/tomoe-gozen.webp', meta: '14 HP • Дальний • Ход 2 • Атака вдогонку при выходе врага из зоны' },
+
+      // 10. Гудини против Джинна
+      { id: 'houdini', boxId: 'houdini_genie', name: 'Гарри Гудини', en: 'Harry Houdini', img: 'https://preview.redd.it/would-houdini-be-able-to-eliminate-all-of-shredders-foot-v0-21j4rwxkz8wf1.jpg?width=460&format=pjpg&auto=webp&s=1895998ab052a10d7a84e87ab6d3ad6e271e56cc', fallbackImg: 'https://img.unmatched.club/heroes/avatars/f3T3lLGwf__cTV6fVg4VR.webp', meta: '14 HP • Ближний • Ход 2 • Помощник: Бесс (5 HP) • Телепортация при усилении' },
+      { id: 'genie', boxId: 'houdini_genie', name: 'Джинн', en: 'The Genie', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/heroes/character-cards/itYzL-pn6h8BS9HxTGMmR.webp', meta: '16 HP • Дальний • Ход 3 • Сброс 2 карт для дополнительного действия' },
+    ];
+
+    const MAPS = [
+      { id: 'kaer_morhen', boxId: 'witcher_steel', name: 'Каэр Морхен', img: 'https://img.unmatched.club/maps/fyOjO8Q8tHlt4xMz8BJel.webp' },
+      { id: 'fayrlund', boxId: 'witcher_steel', name: 'Фейрлундский лес', img: 'https://img.unmatched.club/maps/4xVgm6gteBxekpcwcc3JY.webp' },
+      { id: 'naglfar', boxId: 'witcher_realms', name: 'Нагльфар', img: 'https://img.unmatched.club/maps/kfknNF0EGiY-YgcM-klKR.webp' },
+      { id: 'novigrad', boxId: 'witcher_realms', name: 'Улицы Новиграда', img: 'https://img.unmatched.club/maps/OqAKWrYtZfMHeEVSjihgi.webp' },
+      { id: 'globe', boxId: 'slings', name: 'Театр «Глобус»', img: 'https://yptpnirqgfmxphjvsdjz.supabase.co/storage/v1/object/public/maps/Rzqy2iT4Lt5EunE-iE1wy.webp' },
+      { id: 'soho', boxId: 'cobble', name: 'Сохо', img: 'https://img.unmatched.club/maps/vfc99EARx4kiqr6f4aiIc.webp' },
+      { id: 'baskerville', boxId: 'cobble', name: 'Баскервиль-холл', img: 'https://img.unmatched.club/maps/hcCyCLgiOFjIl5UHhVDnI.webp' },
+      { id: 'sarpedon', boxId: 'bol1', name: 'Сарпедон', img: 'https://img.unmatched.club/maps/wXY3UjRnLE112sSEaf3Kc.webp' },
+      { id: 'marmoreal', boxId: 'bol1', name: 'Марморн', img: 'https://img.unmatched.club/maps/fSjL2a545hq05s9cWiGKn.webp' },
+      { id: 'hanging_gardens', boxId: 'bol2', name: 'Висячие сады', img: 'https://img.unmatched.club/maps/jQMcOtSeK_Wg0BCUy1vDe.webp' },
+      {
+        id: 'venice',
+        boxId: 'bol3',
+        name: 'Венеция',
+        img: 'https://i.redd.it/0i0thvtbfkrf1.png',
+        crop: { x0: 0.057, y0: 0.365, cw: 0.696, ch: 0.528 },
+        fallbackImg: 'https://i0.wp.com/www.thefamilygamers.com/wp-content/uploads/UBoL3_board_venice.jpg?ssl=1'
+      },
+      {
+        id: 'santas_workshop',
+        boxId: 'bol3',
+        name: 'Мастерская Санты',
+        img: 'https://i.redd.it/i9wdwvtbfkrf1.png',
+        crop: { x0: 0.057, y0: 0.365, cw: 0.696, ch: 0.528 },
+        fallbackImg: 'https://i0.wp.com/www.thefamilygamers.com/wp-content/uploads/UBoL3_board_santasworkshop.jpg?ssl=1'
+      },
+      { id: 'raft', boxId: 'marvel', name: 'Рафт', img: 'https://img.unmatched.club/maps/FIajsLAgZZoCrXJENfxj4.webp' },
+    ];
+
+    const FORMATS = {
+      moba: {
+        id: 'moba',
+        name: 'MOBA (раздельные баны)',
+        desc: 'Бан 1 → Бан 2 → Пик 1 → Пик 2 → Бан 2 → Бан 1 → Пик 2 → Пик 1',
+        steps10: [
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+        ],
+        steps8: [
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+        ]
+      },
+      snake: {
+        id: 'snake',
+        name: 'Змейка (1–2–1)',
+        desc: '4 бана подряд, затем пики змейкой: Пик 1 → Пик 2 → Пик 2 → Пик 1',
+        steps10: [
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+        ],
+        steps8: [
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+        ]
+      },
+      linear: {
+        id: 'linear',
+        name: 'Линейный (1–2–1–2)',
+        desc: 'Баны 1→2→1→2 и пики 1→2→1→2 по очереди',
+        steps10: [
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+        ],
+        steps8: [
+          { type: 'ban', team: 1, label: 'Бан 1' },
+          { type: 'ban', team: 2, label: 'Бан 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+          { type: 'pick', team: 1, label: 'Пик 1' },
+          { type: 'pick', team: 2, label: 'Пик 2' },
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. HELPERS, FALLBACKS & IMAGE CROP
+    // =========================================================================
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getBox(id) {
+      return BOXES.find(b => b.id === id) || { id: '', name: 'Коллекция', note: '' };
+    }
+
+    function getHero(id) {
+      return HEROES.find(h => h.id === id);
+    }
+
+    function getMap(id) {
+      return MAPS.find(m => m.id === id);
+    }
+
+    function handleCropLoad(imgEl) {
+      const cw = parseFloat(imgEl.dataset.cw);
+      const ch = parseFloat(imgEl.dataset.ch);
+      if (cw && ch && imgEl.naturalWidth && imgEl.naturalHeight && imgEl.parentElement) {
+        imgEl.parentElement.style.aspectRatio = String((cw * imgEl.naturalWidth) / (ch * imgEl.naturalHeight));
+      }
+    }
+
+    function handleImgError(imgEl) {
+      const fb = imgEl.dataset.fallback;
+      if (fb && !imgEl.dataset.triedFallback) {
+        imgEl.dataset.triedFallback = '1';
+        if (imgEl.dataset.cropped === '1') {
+          imgEl.dataset.cropped = '0';
+          imgEl.removeAttribute('onload');
+          imgEl.style.cssText = 'width: 100%; height: auto; position: static; display: block;';
+          if (imgEl.parentElement) {
+            imgEl.parentElement.style.aspectRatio = 'auto';
+          }
+        }
+        imgEl.src = fb;
+        return;
+      }
+      const title = imgEl.dataset.title || '';
+      const box = imgEl.dataset.box || '';
+      const meta = imgEl.dataset.meta || '';
+      const placeholder = document.createElement('div');
+      placeholder.className = 'w-full h-full flex flex-col items-center justify-center p-3 text-center bg-gradient-to-b from-slateelev to-obsidian border border-gold/25 rounded-lg';
+      placeholder.innerHTML = `
+        <div class="text-[10px] uppercase tracking-wider text-gold/80 font-semibold">${escapeHtml(box)}</div>
+        <div class="font-display font-bold text-sm sm:text-base text-ivory mt-1">${escapeHtml(title)}</div>
+        ${meta ? `<div class="text-[10px] text-ivory/65 mt-2 leading-snug">${escapeHtml(meta)}</div>` : ''}
+      `;
+      const target = (imgEl.dataset.cropped === '1' && imgEl.parentElement) ? imgEl.parentElement : imgEl;
+      target.replaceWith(placeholder);
+    }
+
+    function renderImgTag(item, extraClass = 'w-full h-full object-contain') {
+      const src = item.img;
+      const boxName = getBox(item.boxId).name;
+      if (item.crop) {
+        const { x0, y0, cw, ch } = item.crop;
+        const wPct = (100 / cw).toFixed(4);
+        const hPct = (100 / ch).toFixed(4);
+        const lPct = ((-x0 / cw) * 100).toFixed(4);
+        const tPct = ((-y0 / ch) * 100).toFixed(4);
+        return `
+          <div class="relative overflow-hidden w-full rounded-lg bg-[#090b0f]" style="aspect-ratio: 1.53 / 1;">
+            <img
+              src="${src}"
+              alt="${escapeHtml(item.name)}"
+              referrerpolicy="no-referrer"
+              loading="lazy"
+              data-cropped="1"
+              data-cw="${cw}"
+              data-ch="${ch}"
+              data-fallback="${item.fallbackImg || ''}"
+              data-title="${escapeHtml(item.name)}"
+              data-box="${escapeHtml(boxName)}"
+              data-meta="${escapeHtml(item.meta || '')}"
+              onload="handleCropLoad(this)"
+              onerror="handleImgError(this)"
+              style="position: absolute; max-width: none; max-height: none; width: ${wPct}%; height: ${hPct}%; left: ${lPct}%; top: ${tPct}%; display: block;"
+            />
+          </div>
+        `;
+      }
+      return `<img
+        src="${src}"
+        alt="${escapeHtml(item.name)}"
+        referrerpolicy="no-referrer"
+        loading="lazy"
+        data-fallback="${item.fallbackImg || ''}"
+        data-title="${escapeHtml(item.name)}"
+        data-box="${escapeHtml(boxName)}"
+        data-meta="${escapeHtml(item.meta || '')}"
+        onerror="handleImgError(this)"
+        class="${extraClass} transition-opacity duration-300"
+      />`;
+    }
+
+    function showToast(message, tone = 'gold') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        gold: 'bg-slatecard/95 border-gold/60 text-ivory',
+        success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
+        danger: 'bg-red-950/95 border-crimson/60 text-red-100',
+        info: 'bg-sky-950/95 border-team1/60 text-sky-100',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto border rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md animate-in text-center ${colors[tone] || colors.gold}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 3. STATE & PERSISTENCE (localStorage)
+    // =========================================================================
+
+    const STORAGE_KEY = 'unmatched_2v2_drafter_v2';
+
+    function createDefaultStats() {
+      const stats = {};
+      HEROES.forEach(h => {
+        stats[h.id] = { weight: 10, picks: 0, bans: 0, missed: 0 };
+      });
+      return stats;
+    }
+
+    function createDefaultState() {
+      return {
+        team1Name: 'Команда 1',
+        team2Name: 'Команда 2',
+        format: 'moba',
+        fearlessEnabled: true,
+        fearlessBans: false,
+        dynamicWeightEnabled: true,
+        enabledBoxes: BOXES.map(b => b.id),
+        sessionLockedHeroes: [],
+        sessionLockedMaps: [],
+        sessionHistory: [],
+        heroStats: createDefaultStats(),
+      };
+    }
+
+    function loadState() {
+      const def = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        const mergedStats = createDefaultStats();
+        if (parsed.heroStats) {
+          HEROES.forEach(h => {
+            if (parsed.heroStats[h.id]) {
+              mergedStats[h.id] = { ...mergedStats[h.id], ...parsed.heroStats[h.id] };
+            }
+          });
+        }
+        return {
+          ...def,
+          ...parsed,
+          enabledBoxes: Array.isArray(parsed.enabledBoxes) && parsed.enabledBoxes.length ? parsed.enabledBoxes : def.enabledBoxes,
+          sessionLockedHeroes: Array.isArray(parsed.sessionLockedHeroes) ? parsed.sessionLockedHeroes : [],
+          sessionLockedMaps: Array.isArray(parsed.sessionLockedMaps) ? parsed.sessionLockedMaps : [],
+          sessionHistory: Array.isArray(parsed.sessionHistory) ? parsed.sessionHistory : [],
+          heroStats: mergedStats,
+        };
+      } catch (e) {
+        return def;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors in sandboxed iframes
+      }
+    }
+
+    let state = loadState();
+    let currentTab = 'draft';
+    let draft = null;
+    let lightboxZoom = 1;
+    let statsSort = 'weight_desc';
+    let confirmResetSession = false;
+    let confirmResetWeights = false;
+
+    // =========================================================================
+    // 4. POOL & MAP GENERATION (FEARLESS + DYNAMIC WEIGHTS)
+    // =========================================================================
+
+    function getEnabledHeroes() {
+      return HEROES.filter(h => state.enabledBoxes.includes(h.boxId));
+    }
+
+    function getEnabledMaps() {
+      const maps = MAPS.filter(m => state.enabledBoxes.includes(m.boxId));
+      return maps.length > 0 ? maps : MAPS;
+    }
+
+    function weightedPickWithoutReplacement(items, count) {
+      const pool = items.map(item => ({
+        item,
+        w: state.dynamicWeightEnabled ? Math.max(1, (state.heroStats[item.id]?.weight || 10)) : 10
+      }));
+      const picked = [];
+      for (let i = 0; i < count && pool.length > 0; i++) {
+        const totalW = pool.reduce((sum, x) => sum + x.w, 0);
+        let r = Math.random() * totalW;
+        let idx = 0;
+        for (let j = 0; j < pool.length; j++) {
+          r -= pool[j].w;
+          if (r <= 0) {
+            idx = j;
+            break;
+          }
+        }
+        picked.push(pool[idx].item);
+        pool.splice(idx, 1);
+      }
+      return picked;
+    }
+
+    function pickRandomMap(excludeMapId = null) {
+      const enabledMaps = getEnabledMaps();
+      let candidates = state.fearlessEnabled
+        ? enabledMaps.filter(m => !state.sessionLockedMaps.includes(m.id))
+        : enabledMaps.slice();
+
+      if (candidates.length === 0) {
+        candidates = enabledMaps.slice();
+      }
+      if (excludeMapId && candidates.length > 1) {
+        candidates = candidates.filter(m => m.id !== excludeMapId);
+      }
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function startNewDraft(silent = false) {
+      const enabledHeroes = getEnabledHeroes();
+      if (enabledHeroes.length < 6) {
+        showToast('Включите больше коробок: нужно минимум 6 героев для драфта 2×2.', 'danger');
+        switchTab('settings');
+        return;
+      }
+
+      let available = state.fearlessEnabled
+        ? enabledHeroes.filter(h => !state.sessionLockedHeroes.includes(h.id))
+        : enabledHeroes.slice();
+
+      let poolSize = 10;
+      let recycledNotice = '';
+
+      if (available.length < 8) {
+        // Auto-recycle oldest locked heroes so 10-hero pool is possible
+        const needed = Math.min(10, enabledHeroes.length) - available.length;
+        const lockedInEnabled = state.sessionLockedHeroes.filter(id => enabledHeroes.some(h => h.id === id));
+        const recycledIds = lockedInEnabled.slice(0, needed);
+        const recycledHeroes = recycledIds.map(getHero).filter(Boolean);
+        available = available.concat(recycledHeroes);
+        if (recycledHeroes.length > 0) {
+          recycledNotice = `Fearless: вернули ${recycledHeroes.length} самых ранних героев вечера, чтобы собрать пул.`;
+        }
+      }
+
+      if (available.length < 10) {
+        poolSize = Math.min(8, available.length);
+      }
+
+      const selectedHeroes = weightedPickWithoutReplacement(available, poolSize);
+      const formatObj = FORMATS[state.format] || FORMATS.moba;
+      const steps = (selectedHeroes.length >= 10 ? formatObj.steps10 : formatObj.steps8).map(s => ({ ...s }));
+      const map = pickRandomMap();
+
+      draft = {
+        pool: selectedHeroes.map(h => h.id),
+        mapId: map.id,
+        formatId: formatObj.id,
+        steps,
+        stepIdx: 0,
+        actions: [], // { stepIdx, type, team, heroId }
+        selectedHeroId: null,
+        committed: false,
+      };
+
+      if (!silent) {
+        if (recycledNotice) {
+          showToast(recycledNotice, 'info');
+        } else if (poolSize < 10) {
+          showToast(`Осталось ${available.length} свободных героев — драфт на ${poolSize} героев с 2 банами.`, 'info');
+        } else {
+          showToast('Новый пул из 10 героев и поле готовы!', 'gold');
+        }
+      }
+
+      renderAll();
+    }
+
+    function rerollMap() {
+      if (!draft) return;
+      const newMap = pickRandomMap(draft.mapId);
+      draft.mapId = newMap.id;
+      showToast(`Новое поле: ${newMap.name}`, 'info');
+      renderDraft();
+    }
+
+    // =========================================================================
+    // 5. DRAFT ACTIONS (SELECT, CONFIRM, UNDO, COMMIT MATCH)
+    // =========================================================================
+
+    function getHeroAction(heroId) {
+      if (!draft) return null;
+      return draft.actions.find(a => a.heroId === heroId) || null;
+    }
+
+    function isHeroTaken(heroId) {
+      return Boolean(getHeroAction(heroId));
+    }
+
+    function selectHeroCard(heroId) {
+      if (!draft || draft.stepIdx >= draft.steps.length) {
+        openHeroLightbox(heroId);
+        return;
+      }
+      if (isHeroTaken(heroId)) {
+        openHeroLightbox(heroId);
+        return;
+      }
+      if (draft.selectedHeroId === heroId) {
+        confirmStepAction(heroId);
+      } else {
+        draft.selectedHeroId = heroId;
+        renderDraft();
+      }
+    }
+
+    function cancelSelection() {
+      if (!draft) return;
+      draft.selectedHeroId = null;
+      renderDraft();
+    }
+
+    function confirmStepAction(heroId) {
+      if (!draft || draft.stepIdx >= draft.steps.length) return;
+      if (isHeroTaken(heroId)) return;
+
+      const step = draft.steps[draft.stepIdx];
+      draft.actions.push({
+        stepIdx: draft.stepIdx,
+        type: step.type,
+        team: step.team,
+        heroId,
+      });
+      draft.stepIdx += 1;
+      draft.selectedHeroId = null;
+      closeLightbox();
+
+      const hero = getHero(heroId);
+      const tName = step.team === 1 ? state.team1Name : state.team2Name;
+      if (step.type === 'ban') {
+        showToast(`${tName} забанили: ${hero.name}`, 'danger');
+      } else {
+        showToast(`${tName} выбрали: ${hero.name}`, 'info');
+      }
+
+      renderDraft();
+    }
+
+    function undoLastStep() {
+      if (!draft || draft.actions.length === 0 || draft.committed) return;
+      draft.actions.pop();
+      draft.stepIdx = draft.actions.length;
+      draft.selectedHeroId = null;
+      showToast('Последний шаг отменён', 'gold');
+      renderDraft();
+    }
+
+    function commitMatch() {
+      if (!draft || draft.stepIdx < draft.steps.length || draft.committed) return;
+
+      const team1Picks = draft.actions.filter(a => a.type === 'pick' && a.team === 1).map(a => a.heroId);
+      const team2Picks = draft.actions.filter(a => a.type === 'pick' && a.team === 2).map(a => a.heroId);
+      const bans = draft.actions.filter(a => a.type === 'ban').map(a => a.heroId);
+      const pickedAll = [...team1Picks, ...team2Picks];
+
+      // Update dynamic weights for all heroes in enabled boxes
+      const enabledIds = new Set(getEnabledHeroes().map(h => h.id));
+      HEROES.forEach(h => {
+        const st = state.heroStats[h.id] || { weight: 10, picks: 0, bans: 0, missed: 0 };
+        if (pickedAll.includes(h.id)) {
+          st.picks += 1;
+          st.missed = 0;
+          st.weight = 2; // sharply drops right after being played
+        } else if (bans.includes(h.id)) {
+          st.bans += 1;
+          st.weight = Math.max(3, Math.round(st.weight * 0.7)); // slight drop to avoid eternal bans
+        } else if (enabledIds.has(h.id)) {
+          st.missed += 1;
+          st.weight = Math.min(24, st.weight + 2); // dust-on-shelf bonus
+        }
+        state.heroStats[h.id] = st;
+      });
+
+      // Update Fearless locks for tonight
+      if (state.fearlessEnabled) {
+        pickedAll.forEach(id => {
+          if (!state.sessionLockedHeroes.includes(id)) {
+            state.sessionLockedHeroes.push(id);
+          }
+        });
+        if (state.fearlessBans) {
+          bans.forEach(id => {
+            if (!state.sessionLockedHeroes.includes(id)) {
+              state.sessionLockedHeroes.push(id);
+            }
+          });
+        }
+        if (!state.sessionLockedMaps.includes(draft.mapId)) {
+          state.sessionLockedMaps.push(draft.mapId);
+        }
+      }
+
+      // Save match to session history
+      state.sessionHistory.unshift({
+        id: Date.now(),
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+        team1Name: state.team1Name,
+        team2Name: state.team2Name,
+        team1Picks,
+        team2Picks,
+        bans,
+        mapId: draft.mapId,
+        formatId: draft.formatId,
+      });
+
+      draft.committed = true;
+      saveState();
+      showToast('Матч зафиксирован! Герои и поле добавлены в Fearless-сессию.', 'success');
+      renderAll();
+    }
+
+    function swapTeams() {
+      const tmp = state.team1Name;
+      state.team1Name = state.team2Name;
+      state.team2Name = tmp;
+      saveState();
+      showToast(`Порядок команд: 1-я — ${state.team1Name}, 2-я — ${state.team2Name}`, 'gold');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. RENDERING: TABS & DRAFT VIEW
+    // =========================================================================
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['draft', 'settings', 'stats'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          btn.className = 'nav-btn px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-gold text-obsidian shadow';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'nav-btn px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-ivory/70 hover:text-ivory';
+        }
+      });
+      if (tab !== 'draft') {
+        document.getElementById('action-bar').classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      if (currentTab === 'draft') renderDraft();
+      if (currentTab === 'settings') renderSettings();
+      if (currentTab === 'stats') renderStats();
+    }
+
+    function renderDraft() {
+      const container = document.getElementById('view-draft');
+      if (!draft) {
+        startNewDraft(true);
+        return;
+      }
+
+      const map = getMap(draft.mapId);
+      const mapBox = getBox(map.boxId);
+      const isFinished = draft.stepIdx >= draft.steps.length;
+      const currentStep = isFinished ? null : draft.steps[draft.stepIdx];
+      const fmt = FORMATS[draft.formatId] || FORMATS.moba;
+
+      const t1Picks = draft.actions.filter(a => a.type === 'pick' && a.team === 1).map(a => getHero(a.heroId));
+      const t2Picks = draft.actions.filter(a => a.type === 'pick' && a.team === 2).map(a => getHero(a.heroId));
+      const t1Bans = draft.actions.filter(a => a.type === 'ban' && a.team === 1).map(a => getHero(a.heroId));
+      const t2Bans = draft.actions.filter(a => a.type === 'ban' && a.team === 2).map(a => getHero(a.heroId));
+
+      const enabledCount = getEnabledHeroes().length;
+      const freeCount = state.fearlessEnabled
+        ? getEnabledHeroes().filter(h => !state.sessionLockedHeroes.includes(h.id)).length
+        : enabledCount;
+
+      container.innerHTML = `
+        <!-- Top Row: Status / Stepper + Battlefield -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Left: Current Turn Banner & Stepper -->
+          <div class="lg:col-span-7 bg-slatecard border border-white/10 rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-gold/15 text-gold border border-gold/30">${fmt.name}</span>
+                ${state.fearlessEnabled ? `<span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Fearless: ${freeCount}/${enabledCount}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="swapTeams()" title="Поменять 1-ю и 2-ю команды после КНБ" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slateelev hover:bg-white/15 text-ivory/85 border border-white/10 transition">⇄ К1/К2</button>
+                ${draft.actions.length > 0 && !draft.committed ? `<button onclick="undoLastStep()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slateelev hover:bg-white/15 text-ivory/85 border border-white/10 transition">↩ Назад</button>` : ''}
+                <button onclick="startNewDraft()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gold/15 hover:bg-gold/25 text-gold border border-gold/30 transition">🎲 Перераздать</button>
+              </div>
+            </div>
+
+            ${!isFinished ? `
+              <div class="rounded-xl p-3.5 border ${currentStep.type === 'ban' ? 'bg-crimson/10 border-crimson/40' : (currentStep.team === 1 ? 'bg-team1/10 border-team1/40' : 'bg-team2/10 border-team2/40')}">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-wider font-bold ${currentStep.team === 1 ? 'text-team1' : 'text-team2'}">
+                      Ход ${draft.stepIdx + 1} из ${draft.steps.length} • ${escapeHtml(currentStep.team === 1 ? state.team1Name : state.team2Name)}
+                    </div>
+                    <div class="font-display text-lg sm:text-xl font-bold text-ivory mt-0.5">
+                      ${currentStep.type === 'ban' ? '🚫 Выберите героя для БАНА' : '⚔️ Выберите героя в КОМАНДУ'}
+                    </div>
+                  </div>
+                  <div class="w-11 h-11 rounded-xl flex items-center justify-center text-xl font-black shrink-0 ${currentStep.type === 'ban' ? 'bg-crimson text-white' : (currentStep.team === 1 ? 'bg-team1 text-obsidian' : 'bg-team2 text-obsidian')}">
+                    ${currentStep.type === 'ban' ? '✕' : (currentStep.team === 1 ? '1' : '2')}
+                  </div>
+                </div>
+              </div>
+            ` : `
+              <div class="rounded-xl p-3.5 border bg-emerald-500/12 border-emerald-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-[11px] uppercase tracking-wider font-bold text-emerald-300">Драфт завершён</div>
+                  <div class="font-display text-lg sm:text-xl font-bold text-ivory mt-0.5">Составы готовы к бою на поле «${escapeHtml(map.name)}»</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  ${!draft.committed ? `
+                    <button onclick="commitMatch()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold to-amber-500 text-obsidian font-extrabold text-xs sm:text-sm shadow-lg shadow-gold/25 hover:brightness-110 transition">
+                      ⚔️ Начать матч
+                    </button>
+                  ` : `
+                    <button onclick="startNewDraft()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-obsidian font-extrabold text-xs sm:text-sm shadow-lg hover:brightness-110 transition">
+                      🎲 Следующая партия
+                    </button>
+                  `}
+                </div>
+              </div>
+            `}
+
+            <!-- Stepper Strip -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+              ${draft.steps.map((s, idx) => {
+                const act = draft.actions[idx];
+                const isCurr = idx === draft.stepIdx;
+                const heroName = act ? getHero(act.heroId).name : '';
+                let cls = 'bg-obsidian/70 border-white/10 text-ivory/45';
+                if (isCurr) {
+                  cls = s.type === 'ban'
+                    ? 'bg-crimson/20 border-crimson text-ivory ring-1 ring-crimson/60'
+                    : (s.team === 1 ? 'bg-team1/20 border-team1 text-ivory ring-1 ring-team1/60' : 'bg-team2/20 border-team2 text-ivory ring-1 ring-team2/60');
+                } else if (act) {
+                  cls = s.type === 'ban'
+                    ? 'bg-crimson/10 border-crimson/30 text-red-200/80'
+                    : (s.team === 1 ? 'bg-team1/12 border-team1/35 text-sky-200' : 'bg-team2/12 border-team2/35 text-orange-200');
+                }
+                return `
+                  <div class="shrink-0 min-w-[76px] flex-1 rounded-lg border px-2 py-1.5 text-center transition ${cls}">
+                    <div class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-center gap-1">
+                      <span>${s.type === 'ban' ? '🚫' : '⚔️'}</span>
+                      <span class="${s.team === 1 ? 'text-team1' : 'text-team2'}">К${s.team}</span>
+                    </div>
+                    <div class="text-[10px] truncate mt-0.5 font-medium">${act ? escapeHtml(heroName) : (isCurr ? 'Сейчас' : '—')}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Right: Battlefield Card -->
+          <div class="lg:col-span-5 bg-slatecard border border-gold/25 rounded-2xl overflow-hidden flex flex-col sm:flex-row">
+            <div onclick="openMapLightbox('${map.id}')" class="sm:w-52 h-40 sm:h-auto shrink-0 bg-[#090b0f] relative cursor-pointer group overflow-hidden flex items-center justify-center p-1.5">
+              ${renderImgTag(map, 'w-full h-full object-contain group-hover:scale-105 transition-transform duration-300 rounded-lg')}
+              <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center">
+                <span class="opacity-0 group-hover:opacity-100 transition bg-obsidian/85 text-gold text-xs font-bold px-2.5 py-1 rounded-lg border border-gold/40">🔍 Увеличить</span>
+              </div>
+            </div>
+            <div class="p-3.5 flex flex-col justify-between flex-1 gap-2">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-gold font-bold">Поле битвы (2–4 игрока)</div>
+                <h2 class="font-display text-lg font-bold text-ivory leading-snug mt-0.5">${escapeHtml(map.name)}</h2>
+                <p class="text-xs text-ivory/55 mt-0.5">${escapeHtml(mapBox.name)}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button onclick="openMapLightbox('${map.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gold/15 hover:bg-gold/25 text-gold border border-gold/30 transition">🔍 Посмотреть поле</button>
+                <button onclick="rerollMap()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slateelev hover:bg-white/15 text-ivory/80 border border-white/10 transition">🔄 Другое</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team Rosters Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${renderTeamPanel(1, state.team1Name, t1Picks, t1Bans)}
+          ${renderTeamPanel(2, state.team2Name, t2Picks, t2Bans)}
+        </div>
+
+        <!-- 10-Hero Draft Pool -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-ivory/75">
+              Пул драфта (${draft.pool.length} героев)
+            </h3>
+            <span class="text-[11px] text-ivory/45">Тап по карте — выбрать • 🔍 — читать способность</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3.5">
+            ${draft.pool.map(heroId => renderHeroCard(heroId)).join('')}
+          </div>
+        </div>
+      `;
+
+      renderActionBar();
+    }
+
+    function renderTeamPanel(teamNum, teamName, picks, bans) {
+      const accentText = teamNum === 1 ? 'text-team1' : 'text-team2';
+      const accentBorder = teamNum === 1 ? 'border-team1/30' : 'border-team2/30';
+      const slotBg = teamNum === 1 ? 'bg-team1/10 border-team1/35' : 'bg-team2/10 border-team2/35';
+
+      return `
+        <div class="bg-slatecard border ${accentBorder} rounded-2xl p-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${teamNum === 1 ? 'bg-team1 text-obsidian' : 'bg-team2 text-obsidian'}">${teamNum}</span>
+              <span class="font-bold text-sm text-ivory truncate">${escapeHtml(teamName)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap justify-end">
+              ${bans.length > 0 ? bans.map(b => `
+                <button onclick="openHeroLightbox('${b.id}')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-crimson/15 text-red-300 border border-crimson/30 hover:bg-crimson/25 transition">
+                  🚫 ${escapeHtml(b.name)}
+                </button>
+              `).join('') : '<span class="text-[10px] text-ivory/35">Банов пока нет</span>'}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            ${[0, 1].map(idx => {
+              const h = picks[idx];
+              if (!h) {
+                return `
+                  <div class="h-12 rounded-xl border border-dashed border-white/15 bg-obsidian/45 flex items-center justify-center text-xs text-ivory/35 font-medium">
+                    Слот героя ${idx + 1}
+                  </div>
+                `;
+              }
+              return `
+                <button onclick="openHeroLightbox('${h.id}')" class="h-12 rounded-xl border ${slotBg} px-2.5 flex items-center gap-2 text-left hover:brightness-110 transition overflow-hidden">
+                  <div class="w-8 h-10 rounded overflow-hidden shrink-0 bg-obsidian">
+                    ${renderImgTag(h, 'w-full h-full object-cover')}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold ${accentText} truncate">${escapeHtml(h.name)}</div>
+                    <div class="text-[10px] text-ivory/50 truncate">${escapeHtml(getBox(h.boxId).name)}</div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeroCard(heroId) {
+      const hero = getHero(heroId);
+      const box = getBox(hero.boxId);
+      const action = getHeroAction(heroId);
+      const isSelected = draft && draft.selectedHeroId === heroId;
+      const isBanned = action && action.type === 'ban';
+      const isPicked = action && action.type === 'pick';
+      const isLocked = Boolean(action);
+      const weight = state.heroStats[heroId]?.weight || 10;
+
+      let borderClass = 'border-white/12 hover:border-gold/50';
+      if (isSelected) borderClass = 'border-gold is-selected';
+      else if (isBanned) borderClass = 'border-crimson/50 is-banned is-locked opacity-75';
+      else if (isPicked) borderClass = action.team === 1 ? 'border-team1 ring-1 ring-team1/60 is-locked' : 'border-team2 ring-1 ring-team2/60 is-locked';
+
+      return `
+        <div onclick="selectHeroCard('${hero.id}')" class="hero-card relative bg-slatecard border-2 rounded-2xl overflow-hidden cursor-pointer flex flex-col ${borderClass}">
+          <!-- Card Image Container (63:88 ratio, contain so text never crops) -->
+          <div class="card-aspect w-full bg-[#090b0f] relative flex items-center justify-center p-1 overflow-hidden">
+            ${renderImgTag(hero, 'w-full h-full object-contain rounded-lg')}
+
+            <!-- Zoom button -->
+            <button
+              type="button"
+              onclick="event.stopPropagation(); openHeroLightbox('${hero.id}')"
+              title="Открыть карту крупно"
+              class="absolute top-2 right-2 z-20 w-8 h-8 rounded-lg bg-obsidian/85 hover:bg-gold hover:text-obsidian text-ivory border border-white/20 flex items-center justify-center text-xs shadow-lg transition"
+            >
+              🔍
+            </button>
+
+            <!-- Weight badge (if dynamic weight enabled) -->
+            ${state.dynamicWeightEnabled && !isLocked ? `
+              <div title="Динамический вес выпадения" class="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded-md bg-obsidian/80 border border-white/15 text-[10px] font-bold text-gold/90">
+                ⚖ ${weight}
+              </div>
+            ` : ''}
+
+            <!-- Banned Stamp -->
+            ${isBanned ? `
+              <div class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                <div class="ban-stamp bg-crimson/90 text-white font-black text-xs sm:text-sm tracking-widest uppercase px-3 py-1 rounded-lg">
+                  БАН • К${action.team}
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- Picked Overlay Badge -->
+            ${isPicked ? `
+              <div class="absolute bottom-2 inset-x-2 z-10 pointer-events-none">
+                <div class="rounded-lg py-1 px-2 text-center text-[11px] font-extrabold uppercase tracking-wide shadow-lg ${action.team === 1 ? 'bg-team1 text-obsidian' : 'bg-team2 text-obsidian'}">
+                  ⚔️ ${escapeHtml(action.team === 1 ? state.team1Name : state.team2Name)}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Caption -->
+          <div class="px-2.5 py-2 bg-slatecard border-t border-white/5">
+            <div class="font-bold text-xs sm:text-sm text-ivory truncate leading-tight">${escapeHtml(hero.name)}</div>
+            <div class="text-[10px] text-ivory/45 truncate mt-0.5">${escapeHtml(box.name)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActionBar() {
+      const bar = document.getElementById('action-bar');
+      const inner = document.getElementById('action-bar-inner');
+
+      if (currentTab !== 'draft' || !draft || !draft.selectedHeroId || draft.stepIdx >= draft.steps.length) {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      const hero = getHero(draft.selectedHeroId);
+      const step = draft.steps[draft.stepIdx];
+      const tName = step.team === 1 ? state.team1Name : state.team2Name;
+      const btnStyle = step.type === 'ban'
+        ? 'bg-crimson hover:bg-red-500 text-white'
+        : (step.team === 1 ? 'bg-team1 hover:brightness-110 text-obsidian' : 'bg-team2 hover:brightness-110 text-obsidian');
+
+      inner.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-12 rounded-lg overflow-hidden bg-obsidian shrink-0 border border-gold/40">
+            ${renderImgTag(hero, 'w-full h-full object-cover')}
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase tracking-wider font-bold ${step.team === 1 ? 'text-team1' : 'text-team2'} truncate">${escapeHtml(tName)}</div>
+            <div class="font-bold text-sm sm:text-base text-ivory truncate">${escapeHtml(hero.name)}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openHeroLightbox('${hero.id}')" class="px-3 py-2.5 rounded-xl bg-slateelev hover:bg-white/15 text-ivory text-xs sm:text-sm font-semibold border border-white/10 transition">🔍 Карта</button>
+          <button onclick="cancelSelection()" class="px-3 py-2.5 rounded-xl bg-slateelev hover:bg-white/15 text-ivory/75 text-xs sm:text-sm font-semibold transition">Отмена</button>
+          <button onclick="confirmStepAction('${hero.id}')" class="px-4 sm:px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shadow-lg transition ${btnStyle}">
+            ${step.type === 'ban' ? '🚫 Забанить' : '⚔️ Взять'}
+          </button>
+        </div>
+      `;
+      bar.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 7. RENDERING: SETTINGS / BOXES VIEW
+    // =========================================================================
+
+    function updateTeamName(teamNum, val) {
+      const cleaned = val.trim() || (teamNum === 1 ? 'Команда 1' : 'Команда 2');
+      if (teamNum === 1) state.team1Name = cleaned;
+      else state.team2Name = cleaned;
+      saveState();
+    }
+
+    function setFormat(formatId) {
+      state.format = formatId;
+      saveState();
+      renderSettings();
+      showToast(`Формат драфта: ${FORMATS[formatId].name}`, 'gold');
+    }
+
+    function toggleOption(key) {
+      state[key] = !state[key];
+      saveState();
+      renderSettings();
+    }
+
+    function toggleBox(boxId) {
+      const exists = state.enabledBoxes.includes(boxId);
+      if (exists) {
+        const nextBoxes = state.enabledBoxes.filter(id => id !== boxId);
+        const remainingHeroes = HEROES.filter(h => nextBoxes.includes(h.boxId)).length;
+        if (remainingHeroes < 6) {
+          showToast('Нельзя отключить: должно остаться минимум 6 героев.', 'danger');
+          return;
+        }
+        state.enabledBoxes = nextBoxes;
+      } else {
+        state.enabledBoxes.push(boxId);
+      }
+      saveState();
+      renderSettings();
+    }
+
+    function selectAllBoxes() {
+      state.enabledBoxes = BOXES.map(b => b.id);
+      saveState();
+      renderSettings();
+      showToast('Все 10 коробок включены!', 'gold');
+    }
+
+    function renderSettings() {
+      const container = document.getElementById('view-settings');
+      const enabledHeroes = getEnabledHeroes();
+      const enabledMaps = getEnabledMaps();
+
+      container.innerHTML = `
+        <!-- Teams & Format -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-slatecard border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display text-lg font-bold text-ivory">Команды и механики</h2>
+              <button onclick="swapTeams()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slateelev hover:bg-white/15 text-gold border border-gold/30 transition">⇄ Поменять местами</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-team1 mb-1">1-я команда (ходит первой)</label>
+                <input type="text" value="${escapeHtml(state.team1Name)}" onchange="updateTeamName(1, this.value)" class="w-full rounded-xl bg-obsidian border border-team1/35 px-3 py-2 text-sm text-ivory focus:outline-none focus:border-team1" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-team2 mb-1">2-я команда</label>
+                <input type="text" value="${escapeHtml(state.team2Name)}" onchange="updateTeamName(2, this.value)" class="w-full rounded-xl bg-obsidian border border-team2/35 px-3 py-2 text-sm text-ivory focus:outline-none focus:border-team2" />
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              ${renderToggleRow('fearlessEnabled', 'Fearless Draft (на вечер)', 'Сыгранные герои и поля исключаются из следующих партий до сброса сессии.', state.fearlessEnabled)}
+              ${renderToggleRow('fearlessBans', 'Блокировать и баны на вечер', 'Забаненные герои тоже выбывают до конца вечера (обычно лучше оставить выкл.).', state.fearlessBans)}
+              ${renderToggleRow('dynamicWeightEnabled', 'Динамический вес (редкие чаще)', 'Герои, которых давно не пикали, копят вес и чаще попадают в десятку.', state.dynamicWeightEnabled)}
+            </div>
+          </div>
+
+          <div class="bg-slatecard border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+            <h2 class="font-display text-lg font-bold text-ivory">Схема драфта</h2>
+            <div class="space-y-2.5">
+              ${Object.values(FORMATS).map(f => {
+                const active = state.format === f.id;
+                return `
+                  <button onclick="setFormat('${f.id}')" class="w-full text-left p-3.5 rounded-xl border transition ${active ? 'bg-gold/15 border-gold text-ivory' : 'bg-obsidian/60 border-white/10 text-ivory/75 hover:border-white/25'}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-bold text-sm">${escapeHtml(f.name)}</span>
+                      <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${active ? 'border-gold' : 'border-white/30'}">
+                        ${active ? '<span class="w-2 h-2 rounded-full bg-gold"></span>' : ''}
+                      </span>
+                    </div>
+                    <p class="text-xs text-ivory/55 mt-1">${escapeHtml(f.desc)}</p>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="pt-1">
+              <button onclick="startNewDraft(); switchTab('draft');" class="w-full py-2.5 rounded-xl bg-gold hover:brightness-110 text-obsidian font-extrabold text-sm shadow-lg transition">
+                🎲 Применить и раздать новый драфт
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Boxes Checklist -->
+        <div class="bg-slatecard border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display text-lg font-bold text-ivory">Ваша коллекция (10 коробок)</h2>
+              <p class="text-xs text-ivory/55 mt-0.5">Активно сейчас: <strong class="text-gold">${enabledHeroes.length} героев</strong> и <strong class="text-gold">${enabledMaps.length} полей</strong> на 4 игроков</p>
+            </div>
+            <button onclick="selectAllBoxes()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slateelev hover:bg-white/15 text-ivory border border-white/10 transition">Включить все</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${BOXES.map(box => {
+              const checked = state.enabledBoxes.includes(box.id);
+              const boxHeroes = HEROES.filter(h => h.boxId === box.id);
+              return `
+                <div onclick="toggleBox('${box.id}')" class="cursor-pointer rounded-xl border p-3.5 transition ${checked ? 'bg-obsidian/80 border-gold/45' : 'bg-obsidian/35 border-white/10 opacity-55'}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="font-bold text-sm text-ivory leading-snug">${escapeHtml(box.name)}</div>
+                      <div class="text-[11px] text-gold/80 mt-0.5">${escapeHtml(box.note)}</div>
+                    </div>
+                    <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${checked ? 'bg-gold border-gold text-obsidian font-black text-xs' : 'border-white/30'}">
+                      ${checked ? '✓' : ''}
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-1 mt-2.5">
+                    ${boxHeroes.map(h => `
+                      <span onclick="event.stopPropagation(); openHeroLightbox('${h.id}')" class="px-2 py-0.5 rounded-md text-[10px] bg-slateelev hover:bg-gold hover:text-obsidian text-ivory/80 transition">
+                        ${escapeHtml(h.name)}
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderToggleRow(key, title, desc, checked) {
+      return `
+        <button type="button" onclick="toggleOption('${key}')" class="w-full flex items-center justify-between gap-3 p-3 rounded-xl bg-obsidian/60 border border-white/10 hover:border-white/20 text-left transition">
+          <div>
+            <div class="text-sm font-semibold text-ivory">${escapeHtml(title)}</div>
+            <div class="text-[11px] text-ivory/50 mt-0.5">${escapeHtml(desc)}</div>
+          </div>
+          <div class="w-11 h-6 rounded-full p-0.5 shrink-0 transition ${checked ? 'bg-gold' : 'bg-slateelev'}">
+            <div class="w-5 h-5 rounded-full bg-obsidian shadow transform transition ${checked ? 'translate-x-5' : 'translate-x-0'}"></div>
+          </div>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // 8. RENDERING: SESSION & DYNAMIC WEIGHTS STATS VIEW
+    // =========================================================================
+
+    function unlockSessionHero(heroId) {
+      state.sessionLockedHeroes = state.sessionLockedHeroes.filter(id => id !== heroId);
+      saveState();
+      renderStats();
+      showToast(`${getHero(heroId).name} возвращён в пул вечера.`, 'info');
+    }
+
+    function unlockSessionMap(mapId) {
+      state.sessionLockedMaps = state.sessionLockedMaps.filter(id => id !== mapId);
+      saveState();
+      renderStats();
+      showToast(`Поле «${getMap(mapId).name}» возвращено в пул вечера.`, 'info');
+    }
+
+    function requestResetSession() {
+      if (!confirmResetSession) {
+        confirmResetSession = true;
+        renderStats();
+        return;
+      }
+      state.sessionLockedHeroes = [];
+      state.sessionLockedMaps = [];
+      state.sessionHistory = [];
+      confirmResetSession = false;
+      saveState();
+      showToast('Вечерняя Fearless-сессия сброшена!', 'gold');
+      renderStats();
+    }
+
+    function requestResetWeights() {
+      if (!confirmResetWeights) {
+        confirmResetWeights = true;
+        renderStats();
+        return;
+      }
+      state.heroStats = createDefaultStats();
+      confirmResetWeights = false;
+      saveState();
+      showToast('Все веса и статистика пиков сброшены.', 'gold');
+      renderStats();
+    }
+
+    function setStatsSort(mode) {
+      statsSort = mode;
+      renderStats();
+    }
+
+    function renderStats() {
+      const container = document.getElementById('view-stats');
+      const lockedHeroes = state.sessionLockedHeroes.map(getHero).filter(Boolean);
+      const lockedMaps = state.sessionLockedMaps.map(getMap).filter(Boolean);
+
+      const sortedHeroes = HEROES.slice().sort((a, b) => {
+        const sa = state.heroStats[a.id] || { weight: 10, picks: 0, bans: 0 };
+        const sb = state.heroStats[b.id] || { weight: 10, picks: 0, bans: 0 };
+        if (statsSort === 'weight_desc') return sb.weight - sa.weight || a.name.localeCompare(b.name, 'ru');
+        if (statsSort === 'picks_desc') return sb.picks - sa.picks || a.name.localeCompare(b.name, 'ru');
+        if (statsSort === 'bans_desc') return sb.bans - sa.bans || a.name.localeCompare(b.name, 'ru');
+        return a.name.localeCompare(b.name, 'ru');
+      });
+
+      container.innerHTML = `
+        <!-- Evening Fearless Panel -->
+        <div class="bg-slatecard border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-lg font-bold text-ivory">Fearless-сессия вечера</h2>
+              <p class="text-xs text-ivory/55 mt-0.5">Сыграно партий: <strong class="text-gold">${state.sessionHistory.length}</strong> • В блоке: <strong class="text-gold">${lockedHeroes.length}</strong> героев и <strong class="text-gold">${lockedMaps.length}</strong> полей</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="requestResetSession()" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${confirmResetSession ? 'bg-crimson text-white' : 'bg-slateelev hover:bg-white/15 text-ivory border border-white/10'}">
+                ${confirmResetSession ? 'Подтвердить сброс вечера?' : '🔄 Сбросить вечер'}
+              </button>
+              <button onclick="requestResetWeights()" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${confirmResetWeights ? 'bg-crimson text-white' : 'bg-slateelev hover:bg-white/15 text-ivory/75 border border-white/10'}">
+                ${confirmResetWeights ? 'Точно сбросить все веса?' : '🗑 Сбросить веса'}
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-obsidian/60 border border-white/10 p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-ivory/60 mb-2">Выбывшие герои вечера (нажмите, чтобы вернуть)</div>
+              ${lockedHeroes.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${lockedHeroes.map(h => `
+                    <button onclick="unlockSessionHero('${h.id}')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slateelev hover:bg-crimson/25 hover:text-red-200 text-ivory/85 border border-white/10 transition">
+                      ${escapeHtml(h.name)} <span class="text-ivory/40 ml-1">✕</span>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : '<p class="text-xs text-ivory/40">Пока никто не сыгран — все герои в пуле.</p>'}
+            </div>
+
+            <div class="rounded-xl bg-obsidian/60 border border-white/10 p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-ivory/60 mb-2">Сыгранные поля вечера</div>
+              ${lockedMaps.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${lockedMaps.map(m => `
+                    <button onclick="unlockSessionMap('${m.id}')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slateelev hover:bg-crimson/25 hover:text-red-200 text-ivory/85 border border-white/10 transition">
+                      ${escapeHtml(m.name)} <span class="text-ivory/40 ml-1">✕</span>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : '<p class="text-xs text-ivory/40">Все 13 полей свободны.</p>'}
+            </div>
+          </div>
+        </div>
+
+        <!-- Session History -->
+        ${state.sessionHistory.length > 0 ? `
+          <div class="bg-slatecard border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display text-lg font-bold text-ivory">История партий вечера</h3>
+            <div class="space-y-2.5">
+              ${state.sessionHistory.map((m, idx) => {
+                const mapObj = getMap(m.mapId);
+                return `
+                  <div class="rounded-xl bg-obsidian/60 border border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="space-y-1">
+                      <div class="text-[11px] text-ivory/45">Партия #${state.sessionHistory.length - idx} • ${escapeHtml(m.time)} • Поле: <span class="text-gold font-semibold">${escapeHtml(mapObj ? mapObj.name : m.mapId)}</span></div>
+                      <div class="text-xs sm:text-sm">
+                        <span class="text-team1 font-bold">${escapeHtml(m.team1Name)}:</span>
+                        <span class="text-ivory">${m.team1Picks.map(id => escapeHtml(getHero(id)?.name || id)).join(' + ')}</span>
+                        <span class="text-ivory/40 mx-1.5">vs</span>
+                        <span class="text-team2 font-bold">${escapeHtml(m.team2Name)}:</span>
+                        <span class="text-ivory">${m.team2Picks.map(id => escapeHtml(getHero(id)?.name || id)).join(' + ')}</span>
+                      </div>
+                    </div>
+                    <div class="text-[11px] text-red-300/80">
+                      Баны: ${m.bans.map(id => escapeHtml(getHero(id)?.name || id)).join(', ')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Dynamic Weight Table -->
+        <div class="bg-slatecard border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-lg font-bold text-ivory">Динамический вес героев</h3>
+              <p class="text-xs text-ivory/55">Базовый вес: 10. После пика падает до 2, после пропуска растёт на +2 (до 24).</p>
+            </div>
+            <div class="flex items-center gap-1 bg-obsidian p-1 rounded-xl border border-white/10 text-xs">
+              <button onclick="setStatsSort('weight_desc')" class="px-2.5 py-1 rounded-lg ${statsSort === 'weight_desc' ? 'bg-gold text-obsidian font-bold' : 'text-ivory/65'}">По весу</button>
+              <button onclick="setStatsSort('picks_desc')" class="px-2.5 py-1 rounded-lg ${statsSort === 'picks_desc' ? 'bg-gold text-obsidian font-bold' : 'text-ivory/65'}">По пикам</button>
+              <button onclick="setStatsSort('bans_desc')" class="px-2.5 py-1 rounded-lg ${statsSort === 'bans_desc' ? 'bg-gold text-obsidian font-bold' : 'text-ivory/65'}">По банам</button>
+              <button onclick="setStatsSort('name')" class="px-2.5 py-1 rounded-lg ${statsSort === 'name' ? 'bg-gold text-obsidian font-bold' : 'text-ivory/65'}">А–Я</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            ${sortedHeroes.map(h => {
+              const st = state.heroStats[h.id] || { weight: 10, picks: 0, bans: 0 };
+              const locked = state.sessionLockedHeroes.includes(h.id);
+              const pct = Math.min(100, Math.round((st.weight / 24) * 100));
+              return `
+                <button onclick="openHeroLightbox('${h.id}')" class="text-left rounded-xl bg-obsidian/65 hover:bg-obsidian border border-white/10 p-2.5 flex items-center gap-2.5 transition">
+                  <div class="w-9 h-12 rounded-md overflow-hidden shrink-0 bg-[#090b0f] border border-white/10">
+                    ${renderImgTag(h, 'w-full h-full object-cover')}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="font-bold text-xs text-ivory truncate">${escapeHtml(h.name)} ${locked ? '<span class="text-crimson">🔒</span>' : ''}</span>
+                      <span class="text-[11px] font-extrabold text-gold shrink-0">⚖ ${st.weight}</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slateelev overflow-hidden mt-1.5">
+                      <div class="h-full rounded-full bg-gradient-to-r from-golddim to-gold" style="width: ${pct}%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] text-ivory/45 mt-1">
+                      <span>Пики: ${st.picks} • Баны: ${st.bans}</span>
+                      <span class="truncate ml-2">${escapeHtml(getBox(h.boxId).name.split(':')[0])}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. FULLSCREEN LIGHTBOX (HEROES & MAPS WITH ZOOM 1x / 1.75x / 2.5x)
+    // =========================================================================
+
+    function openHeroLightbox(heroId) {
+      const hero = getHero(heroId);
+      if (!hero) return;
+      const box = getBox(hero.boxId);
+      const canAct = currentTab === 'draft' && draft && draft.stepIdx < draft.steps.length && draft.pool.includes(heroId) && !isHeroTaken(heroId);
+      const step = canAct ? draft.steps[draft.stepIdx] : null;
+
+      const content = document.getElementById('lightbox-content');
+      content.innerHTML = `
+        <div class="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+          <div class="min-w-0">
+            <div class="text-[11px] uppercase tracking-wider text-gold font-bold truncate">${escapeHtml(box.name)}</div>
+            <h3 class="font-display text-lg sm:text-xl font-bold text-ivory truncate">${escapeHtml(hero.name)} <span class="text-ivory/45 text-sm font-sans font-normal">(${escapeHtml(hero.en)})</span></h3>
+          </div>
+          <button onclick="closeLightbox()" class="w-9 h-9 rounded-xl bg-slateelev hover:bg-white/15 text-ivory flex items-center justify-center shrink-0">✕</button>
+        </div>
+
+        <div class="p-4 overflow-y-auto flex-1 flex flex-col items-center gap-4">
+          <div class="w-full max-w-md max-h-[62vh] flex items-center justify-center bg-[#090b0f] rounded-xl border border-white/10 p-2 overflow-hidden">
+            ${renderImgTag(hero, 'max-h-[58vh] w-auto max-w-full object-contain rounded-lg')}
+          </div>
+
+          <p class="text-xs sm:text-sm text-ivory/85 text-center max-w-lg bg-obsidian/60 border border-white/10 rounded-xl px-4 py-2.5">
+            ${escapeHtml(hero.meta)}
+          </p>
+
+          ${canAct ? `
+            <button onclick="confirmStepAction('${hero.id}')" class="w-full max-w-sm py-3 rounded-xl font-extrabold text-sm shadow-lg transition ${step.type === 'ban' ? 'bg-crimson hover:bg-red-500 text-white' : (step.team === 1 ? 'bg-team1 text-obsidian' : 'bg-team2 text-obsidian')}">
+              ${step.type === 'ban' ? '🚫 Забанить этого героя' : `⚔️ Выбрать в ${escapeHtml(step.team === 1 ? state.team1Name : state.team2Name)}`}
+            </button>
+          ` : ''}
+        </div>
+      `;
+      document.getElementById('lightbox-overlay').classList.remove('hidden');
+    }
+
+    function openMapLightbox(mapId) {
+      const map = getMap(mapId);
+      if (!map) return;
+      const box = getBox(map.boxId);
+      lightboxZoom = 1;
+
+      const content = document.getElementById('lightbox-content');
+      content.innerHTML = `
+        <div class="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0 gap-2">
+          <div class="min-w-0">
+            <div class="text-[11px] uppercase tracking-wider text-gold font-bold truncate">${escapeHtml(box.name)}</div>
+            <h3 class="font-display text-lg sm:text-xl font-bold text-ivory truncate">${escapeHtml(map.name)}</h3>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="setMapZoom(1)" id="zoom-btn-1" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-gold text-obsidian">1x</button>
+            <button onclick="setMapZoom(1.75)" id="zoom-btn-175" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slateelev text-ivory">1.75x</button>
+            <button onclick="setMapZoom(2.5)" id="zoom-btn-25" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slateelev text-ivory">2.5x</button>
+            <button onclick="closeLightbox()" class="w-9 h-9 rounded-xl bg-slateelev hover:bg-white/15 text-ivory flex items-center justify-center ml-1">✕</button>
+          </div>
+        </div>
+
+        <div class="p-3 sm:p-4 overflow-auto flex-1 bg-[#090b0f]">
+          <div id="map-zoom-wrapper" class="mx-auto transition-all duration-200 flex items-center justify-center" style="width: 100%;">
+            ${renderImgTag(map, 'w-full h-auto object-contain rounded-xl')}
+          </div>
+        </div>
+
+        <div class="px-4 py-2.5 border-t border-white/10 flex items-center justify-between text-xs text-ivory/55 shrink-0">
+          <span>Нажмите 1.75x или 2.5x, чтобы рассмотреть зоны и клетки поля</span>
+          <button onclick="closeLightbox()" class="text-gold font-semibold hover:underline">Закрыть</button>
+        </div>
+      `;
+      document.getElementById('lightbox-overlay').classList.remove('hidden');
+    }
+
+    function setMapZoom(level) {
+      lightboxZoom = level;
+      const wrapper = document.getElementById('map-zoom-wrapper');
+      if (wrapper) {
+        wrapper.style.width = `${Math.round(level * 100)}%`;
+      }
+      const mapIds = { 1: 'zoom-btn-1', 1.75: 'zoom-btn-175', 2.5: 'zoom-btn-25' };
+      Object.entries(mapIds).forEach(([val, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const active = parseFloat(val) === level;
+        btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${active ? 'bg-gold text-obsidian' : 'bg-slateelev text-ivory hover:bg-white/15'}`;
+      });
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox-overlay').classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+
+    // =========================================================================
+    // 10. INITIALIZE APP
+    // =========================================================================
+    // 10. PWA MANIFEST & INITIALIZE APP
+    // =========================================================================
+
+    function setupWebAppManifest() {
+      try {
+        const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e1015'/%3E%3Crect x='3' y='3' width='58' height='58' rx='13' fill='none' stroke='%23d4a853' stroke-width='3'/%3E%3Cg transform='translate(14 14) scale(1.5)' fill='none' stroke='%23d4a853' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 17.5L3 6V3h3l11.5 11.5'/%3E%3Cpath d='M13 19l6-6'/%3E%3Cpath d='M16 16l4 4'/%3E%3Cpath d='M19 21l2-2'/%3E%3Cpath d='M9.5 17.5L21 6V3h-3L6.5 14.5'/%3E%3Cpath d='M11 19l-6-6'/%3E%3Cpath d='M8 16l-4 4'/%3E%3Cpath d='M5 21l-2-2'/%3E%3C/g%3E%3C/svg%3E";
+        const manifest = {
+          name: 'Unmatched 2×2 — Драфт героев',
+          short_name: 'Unmatched 2×2',
+          description: 'Драфт героев и полей для Unmatched 2 на 2 (MOBA, Fearless, динамический вес)',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#0e1015',
+          theme_color: '#0e1015',
+          icons: [
+            { src: iconSvg, sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {
+        // Игнорируем в ограниченных окружениях
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupWebAppManifest();
+      startNewDraft(true);
+      switchTab('draft');
+    });
+  </script>
+</body>
+</html>
